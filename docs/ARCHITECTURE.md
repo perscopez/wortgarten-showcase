@@ -27,8 +27,9 @@ GitHub Actions
 
 ## Local-first data
 
-Cards, review state and settings live in IndexedDB. The app is fully usable
-without an account or network. Sync is an add-on: `lib/sync-engine.ts`,
+Cards, review state and settings live in IndexedDB. Core study sessions work offline after
+the first load and need no account; live dictionary and example lookups need
+internet access. Sync is an add-on: `lib/sync-engine.ts`,
 `lib/sync-cycle.ts` and `lib/sync-coordinator.ts` push local changes and pull
 remote ones in batches.
 
