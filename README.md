@@ -116,7 +116,7 @@ All environment variables are optional. Without them, Wortgarten runs fully offl
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push signing |
 | `WORTGARTEN_PUSH_CRON_SECRET` / `CRON_SECRET` | Authorizes `/api/push/dispatch` |
 | `OPENAI_SIWC_CLIENT_ID`, `SIWC_SESSION_SECRET` | Enables optional AI sentence check (SIWC client IDs are limited-access) |
-| `OPENAI_SIWC_CLIENT_SECRET`, `OPENAI_SIWC_REDIRECT_URI`, `OPENAI_SIWC_MODEL` | Optional SIWC configuration |
+| `OPENAI_SIWC_CLIENT_SECRET`, `SIWC_REDIRECT_URI`, `OPENAI_SIWC_MODEL` | Optional SIWC configuration |
 
 The hourly push workflow (`.github/workflows/push-dispatch.yml`) uses repository variable `WORTGARTEN_URL` and secret `WORTGARTEN_PUSH_CRON_SECRET`; if unset, the job skips cleanly.
 
@@ -136,12 +136,12 @@ Supabase SQL migrations live in `supabase/migrations/` and can be applied in ord
 
 ## Built with AI coding tools — my role
 
-Wortgarten was built with AI coding tools (**Claude Code** and **OpenAI Codex**). My role throughout the project was:
+Wortgarten was built with AI coding tools (**Claude Code** and **OpenAI Codex**); they wrote most of the code. My part:
 
-- **Product & didactic design:** Defining the learning workflow, spaced-repetition rules, A1–A2 plain-German defining vocabulary constraint, and German–Turkish learner UX.
-- **Architecture & security decisions:** Choosing the local-first IndexedDB architecture, designing the RLS + `SECURITY DEFINER` RPC database boundary, eliminating service-role keys from app code, and hardening outbound requests and auth flows.
-- **Content curation & licensing:** Selecting, reviewing, and attributing open-licensed linguistic datasets and visual assets.
-- **Verification & review:** Reviewing generated code, debugging edge cases, and maintaining the automated test and audit suites.
+- **Product & learning design:** Defined the learning workflow, the repetition rules, the plain-German (A1–A2) wording rule and the German–Turkish learner UX.
+- **Requirements & priorities:** Decided which features and safeguards to build and in what order, and asked for the security checks described above.
+- **Content checks:** Reported missing example sentences and audio, and checked corrections and attributions.
+- **Testing:** Used the app daily, tested it by hand, reported bugs and checked the fixes.
 
 ## License
 
