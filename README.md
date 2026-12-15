@@ -19,7 +19,7 @@ An offline-first German vocabulary and grammar trainer (PWA) for Turkish speaker
 - **Daily 20-minute SRS session:** Mixes new, due, and difficult words with spaced repetition (`lib/review-scheduler.ts`).
 - **Word lookup:** Bundled WikDict German–Turkish dictionary, Wiktionary inflection tables, verb government (*Rektion*), frequency indicators, and licensed visuals (`app/api/lookup`).
 - **Grammar practice:** Reference tables, fill-in-the-table recall, article/case/inflection drills, and a structured rule library.
-- **Examples & collocations:** Every word includes at least one usage pattern with a Turkish gloss; example sentences come from Tatoeba with source attribution.
+- **Examples & collocations:** Every word includes at least one usage pattern with a Turkish gloss; examples come from the bundled lexicon, study cards and Tatoeba; Tatoeba examples are attributed.
 - **Plain-German definitions:** Card explanations are restricted to a curated A1–A2 defining vocabulary (`lib/defining-vocabulary.txt`), enforced by automated tests.
 - **Themed word packs & custom import:** ~1,970 bundled entries (A1–B1 core vocabulary, frequency lists, workplace, shopping, adverbs) plus JSON import (`docs/import-format.md`).
 - **Offline-first PWA:** Installable web app with a service worker caching the app shell, build assets, and images (`public/sw.js`).
