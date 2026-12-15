@@ -24,7 +24,7 @@ An offline-first German vocabulary and grammar trainer (PWA) for Turkish speaker
 - **Themed word packs & custom import:** ~1,970 bundled entries (A1–B1 core vocabulary, frequency lists, workplace, shopping, adverbs) plus JSON import (`docs/import-format.md`).
 - **Offline-first PWA:** Installable web app with a service worker caching the app shell, build assets, and images (`public/sw.js`).
 - **Optional cross-device sync:** Email login via Supabase syncs local IndexedDB state across devices without requiring an account to use the app.
-- **Web Push reminders:** Hourly scheduled push notifications via VAPID.
+- **Web Push reminders (VAPID):** the dispatcher checks hourly and sends at most one reminder per device per local day when review is due.
 - **Speaking practice:** Microphone recording for exam-style and pattern drills.
 
 ## Architecture
