@@ -122,7 +122,7 @@ The hourly push workflow (`.github/workflows/push-dispatch.yml`) uses repository
 
 ### Database Migrations
 
-Supabase SQL migrations live in `supabase/migrations/` and can be applied in order via the Supabase CLI or SQL editor.
+Supabase SQL migrations live in `supabase/migrations/` and can be applied in order via the Supabase CLI or SQL editor. To test sync, enable email/password sign-up and add your app URL with a trailing `/` to the allowed Auth redirect URLs. For confirmation emails, use a project-team address with Supabase's default mailer or configure custom SMTP.
 
 ## Project Structure
 
