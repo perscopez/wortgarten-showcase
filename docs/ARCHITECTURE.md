@@ -34,9 +34,9 @@ remote ones in batches.
 
 ## Sync and database security
 
-- `wortgarten_sync_items` has RLS enabled and forced. All table privileges are
-  revoked from `anon` and `authenticated`; an authenticated user can only
-  `select` their own rows and only with a verified, non-anonymous email
+- `wortgarten_sync_items` has RLS enabled and forced. `anon` has no table
+  privileges; `authenticated` keeps direct `SELECT`, but RLS limits it to the
+  user's own rows and only with a verified, non-anonymous email
   (`wortgarten_private.verified_user()`).
 - All writes go through `wortgarten_sync_commit(...)`, a `SECURITY DEFINER`
   function with an empty `search_path`. It takes the owner from `auth.uid()`,
