@@ -164,4 +164,4 @@ Full per-asset attributions are listed in `public/visual-sources.html`.
 
 ## Status
 
-Personal project, live as a public beta at [wortgarten-beta.vercel.app](https://wortgarten-beta.vercel.app). The optional AI sentence check is implemented and tested, and stays switched off by default until an OpenAI SIWC client ID is configured.
+Personal project, live as a public beta at [wortgarten-beta.vercel.app](https://wortgarten-beta.vercel.app). The optional AI sentence check supports either a user-supplied OpenAI API key in the browser or ChatGPT sign-in. ChatGPT sign-in requires `OPENAI_SIWC_CLIENT_ID` and a `SIWC_SESSION_SECRET` of at least 32 characters.
