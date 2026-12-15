@@ -1,129 +1,167 @@
 # Wortgarten
 
-An offline-first German vocabulary and grammar trainer for Turkish speakers.
-It is an installable PWA: cards and progress live on the device, and account
-sync, push reminders and an AI sentence check are optional add-ons.
+An offline-first German vocabulary and grammar trainer (PWA) for Turkish speakers — storing cards and progress locally in IndexedDB, with optional Supabase sync, Web Push reminders, and a test-enforced content pipeline.
 
-**Live demo:** https://wortgarten-beta.vercel.app (works without an account; the interface is German with Turkish hints)
+**Live demo:** [wortgarten-beta.vercel.app](https://wortgarten-beta.vercel.app) — works immediately without an account (German interface with optional Turkish hints).
+
+## Screenshots
+
+| Daily Hub (`Heute`) | Active Study Card |
+| --- | --- |
+| ![Wortgarten daily hub with spaced-repetition counters and quick-add](docs/screenshots/01-home.png) | ![Active vocabulary card with plain-German definition, Turkish hint toggle, and Tatoeba example](docs/screenshots/02-daily-session.png) |
+
+**Word Lookup (inflections, collocations & examples):**
+
+![Word lookup modal showing frequency, verb principal parts, collocations, and example sentence](docs/screenshots/03-word-lookup.png)
 
 ## Features
 
-- **Daily 20-minute session.** Automatically mixes new, due and difficult words with spaced repetition (`lib/review-scheduler.ts`).
-- **Word lookup.** Bundled WikDict German-Turkish dictionary, Wiktionary inflection tables, verb government (Rektion) and licensed images (`app/api/lookup`).
-- **Grammar practice.** Reference tables, fill-in-the-table recall, article, case and inflection drills, and a rule library.
-- **Examples and patterns.** Every word has at least one pattern with a Turkish gloss; example sentences come from Tatoeba.
-- **Plain-German definitions.** Card explanations only use a fixed A1–A2 defining vocabulary (`lib/defining-vocabulary.txt`), and a test enforces it.
-- **Themed word packs.** About 1,900 bundled entries (core A1–B1 words, frequency lists, workplace, shopping, adverbs and more), plus JSON import for your own lists (`docs/import-format.md`).
-- **Offline.** A service worker caches the app shell, build assets and images (`public/sw.js`).
-- **Sync across devices.** Optional email login; cards and progress sync through Supabase.
-- **Reminders.** Web Push notifications, sent by an hourly scheduled job.
-- **Speaking practice.** Microphone recording for exam-style and pattern drills.
+- **Daily 20-minute SRS session:** Mixes new, due, and difficult words with spaced repetition (`lib/review-scheduler.ts`).
+- **Word lookup:** Bundled WikDict German–Turkish dictionary, Wiktionary inflection tables, verb government (*Rektion*), frequency indicators, and licensed visuals (`app/api/lookup`).
+- **Grammar practice:** Reference tables, fill-in-the-table recall, article/case/inflection drills, and a structured rule library.
+- **Examples & collocations:** Every word includes at least one usage pattern with a Turkish gloss; example sentences come from Tatoeba with source attribution.
+- **Plain-German definitions:** Card explanations are restricted to a curated A1–A2 defining vocabulary (`lib/defining-vocabulary.txt`), enforced by automated tests.
+- **Themed word packs & custom import:** ~1,970 bundled entries (A1–B1 core vocabulary, frequency lists, workplace, shopping, adverbs) plus JSON import (`docs/import-format.md`).
+- **Offline-first PWA:** Installable web app with a service worker caching the app shell, build assets, and images (`public/sw.js`).
+- **Optional cross-device sync:** Email login via Supabase syncs local IndexedDB state across devices without requiring an account to use the app.
+- **Web Push reminders:** Hourly scheduled push notifications via VAPID.
+- **Speaking practice:** Microphone recording for exam-style and pattern drills.
 
-## Stack
+## Architecture
 
-- Next.js 16 (App Router, route handlers), React 19, TypeScript
-- IndexedDB for local storage, service worker for offline use
-- Supabase (Postgres, Auth, RLS, `SECURITY DEFINER` RPCs) for optional sync and push storage
-- Web Push with VAPID (`@block65/webcrypto-web-push`)
-- `node:test` and esbuild for tests, ESLint, GitHub Actions CI
-- Deployed on Vercel
+```mermaid
+flowchart TB
+    subgraph Client["Browser PWA (Offline-First)"]
+        UI["React 19 UI (App Router)"]
+        Logic["Learning Engine (SRS, Grammar, Packs)"]
+        IDB[("IndexedDB (Source of Truth)")]
+        SW["Service Worker (Shell & Asset Cache)"]
+        UI --> Logic --> IDB
+        UI -.-> SW
+    end
 
-## Architecture in short
+    subgraph Server["Next.js 16 Route Handlers (Vercel)"]
+        Lookup["/api/lookup, /examples, /inflections (Local-first, Rate-limited)"]
+        PushAPI["/api/push/* (Settings & Dispatch)"]
+        AI["/api/ai/* (Optional PKCE Sentence Check)"]
+    end
 
+    subgraph Data["Supabase (Postgres + Auth)"]
+        SyncDB[("wortgarten_sync_items (RLS + SECURITY DEFINER Commit RPC)")]
+        PushDB[("wortgarten_push (Secret-Gated RPC, No Service Role Key)")]
+    end
+
+    GHA["GitHub Actions (CI + Hourly Push Dispatch)"]
+
+    UI --> Lookup
+    UI --> PushAPI
+    UI -.-> AI
+    Logic -.->|"Optional Sync"| SyncDB
+    PushAPI --> PushDB
+    GHA -->|"Cron Secret"| PushAPI
 ```
-Browser PWA ── IndexedDB (source of truth) ── service worker (offline)
-     │
-Next.js route handlers ── dictionary / examples / inflections (local data first, rate limited)
-     │                └── push settings + dispatch, optional AI check
-Supabase ── sync table behind RLS + commit RPC, push store behind secret-gated RPC
-GitHub Actions ── CI (lint, typecheck, test, build) + hourly push dispatch
-```
 
-More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for full details on sync conflict handling, database policies, and HTTP security headers.
 
-## Engineering highlights
+## Engineering Highlights
 
-- **Local-first by design.** The app is fully usable with no account or network; sync is an add-on that batches local changes and merges remote ones.
-- **Database access through one audited door.** The sync table has RLS enabled and forced, with all direct privileges revoked. Users can only read their own rows with a verified email, and every write goes through a `SECURITY DEFINER` function with an empty `search_path` that takes the owner from `auth.uid()`, validates keys and sizes, and rejects stale writes with optimistic versioning.
-- **No service-role key in the app.** The push store is reachable only through an RPC gated by a hash of a server-only secret.
-- **Hardened outbound requests.** Push endpoints must match known push-service hosts and redirects are not followed. Lookup routes only call fixed upstream hosts with encoded parameters. The cron secret is checked with a constant-time comparison.
-- **Optional AI feedback without handling user tokens in the browser.** "Sign in with ChatGPT" uses PKCE with the code exchange on the server, and the refresh token sits in an AES-GCM sealed `HttpOnly` cookie. The feature stays hidden until it is configured.
-- **Content treated as code.** Tests check content consistency, for example that every word has a pattern and that definitions stay inside the defining vocabulary. `npm run audit:app` adds static checks for linguistics, SRS flows, sync/API and CSS.
-- **Tests:** 515 `node:test` cases (514 pass, 1 skipped because it needs a private card export).
+- **Local-first by design:** The app works with zero network or account; sync batches local mutations and merges remote changes using optimistic versioning.
+- **Audited database boundary:** `wortgarten_sync_items` enforces Row Level Security with all direct table privileges revoked. Authenticated users with verified emails can only read their own rows, and all writes go through a `SECURITY DEFINER` RPC (`search_path = ''`) that derives ownership from `auth.uid()`, validates payload keys/sizes, and rejects stale writes.
+- **No service-role key in application code:** Push subscriptions live in a separate schema accessible only via an RPC gated by a hash of a server-only 64-hex secret.
+- **Hardened outbound requests:** Push endpoints are validated against an allowlist of known push hosts with redirects disabled; lookup routes only query fixed upstream hosts with encoded parameters; cron dispatch verifies its secret in constant time.
+- **Token-safe optional AI check:** "Sign in with ChatGPT" uses PKCE (S256) with server-side code exchange and stores the rotating refresh token in an AES-GCM sealed `HttpOnly` cookie. It remains disabled unless explicitly configured. Alternatively, a user can paste their own OpenAI API key: it is stored only in that browser's `localStorage` and sent directly to `api.openai.com`, never to the Wortgarten server (`lib/ai-direct.ts`, `components/ai-check.tsx`). Use a restricted key and remove it on shared devices.
+- **Content treated as code:** Automated tests verify linguistic invariants (e.g., every word has a usage pattern and definitions stay within the defining vocabulary), backed by static checks in `npm run audit:app`.
 
-## Getting started
+## Tech Stack
 
-Requires Node 22.
+| Layer | Technology |
+| --- | --- |
+| Frontend & Routing | Next.js 16 (App Router), React 19, TypeScript 5.9, Tailwind CSS 4, Lucide Icons |
+| Local Storage & Offline | IndexedDB (`fake-indexeddb` in tests), custom Service Worker (`public/sw.js`) |
+| Backend & Sync (Optional) | Next.js Route Handlers, Supabase (Postgres, Auth, RLS, `SECURITY DEFINER` RPCs) |
+| Notifications | Web Push with VAPID (`@block65/webcrypto-web-push`) |
+| Testing & Quality | Node.js built-in test runner (`node:test`), `esbuild`, ESLint 9, TypeScript `tsc`, custom audit scripts |
+| CI & Hosting | GitHub Actions (Node 22), Vercel |
+
+## Getting Started
+
+Requires **Node.js 22**.
 
 ```bash
 npm ci
-cp .env.example .env.local   # optional: everything works without it
+cp .env.example .env.local   # optional — the app runs local-first without it
 npm run dev                  # http://localhost:3000
 ```
 
-Checks (the same ones CI runs):
+### Running Tests & Checks
 
 ```bash
-npm run lint
-npm run typecheck
-npm test
-npm run build
+npm test            # runs node --test tests/*.test.mjs
+npm run typecheck   # tsc --noEmit
+npm run lint        # eslint .
+npm run build       # next build
+npm run audit:app   # static checks for linguistics, SRS flows, sync/API, and CSS
 ```
 
-### Environment variables
+**Verified test suite:** `515` tests across `90` `node:test` files (`514` passing, `0` failing, `1` skipped because it requires a private card export not included in this public repository).
 
-All are optional. Without them the app runs local-first and the related feature stays off.
+### Environment Variables
+
+All environment variables are optional. Without them, Wortgarten runs fully offline/local-first and optional cloud features stay disabled.
 
 | Variable | Purpose |
 | --- | --- |
-| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Account sync and push subscription store |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Optional account sync and push subscription store |
 | `WORTGARTEN_PUSH_STORE_SECRET` | Gate for the push store RPC (64 hex characters) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push signing |
 | `WORTGARTEN_PUSH_CRON_SECRET` / `CRON_SECRET` | Authorizes `/api/push/dispatch` |
-| `OPENAI_SIWC_CLIENT_ID`, `SIWC_SESSION_SECRET` | Enable the AI sentence check (SIWC client ids are limited-access) |
-| `OPENAI_SIWC_CLIENT_SECRET`, `SIWC_REDIRECT_URI`, `OPENAI_SIWC_MODEL` | Optional SIWC settings |
+| `OPENAI_SIWC_CLIENT_ID`, `SIWC_SESSION_SECRET` | Enables optional AI sentence check (SIWC client IDs are limited-access) |
+| `OPENAI_SIWC_CLIENT_SECRET`, `OPENAI_SIWC_REDIRECT_URI`, `OPENAI_SIWC_MODEL` | Optional SIWC configuration |
 
-The hourly push workflow (`.github/workflows/push-dispatch.yml`) needs a repository variable `WORTGARTEN_URL` and a secret `WORTGARTEN_PUSH_CRON_SECRET`; without them it skips.
+The hourly push workflow (`.github/workflows/push-dispatch.yml`) uses repository variable `WORTGARTEN_URL` and secret `WORTGARTEN_PUSH_CRON_SECRET`; if unset, the job skips cleanly.
 
-### Database
+### Database Migrations
 
-The Supabase schema is in `supabase/migrations/`. Apply the files in order with the Supabase CLI or the SQL editor.
+Supabase SQL migrations live in `supabase/migrations/` and can be applied in order via the Supabase CLI or SQL editor.
 
-## Project layout
+## Project Structure
 
-- `app/` pages and API route handlers
-- `components/` UI components
-- `lib/` learning logic, dictionary, sync and push; `*.json` files are reviewed content
-- `public/vocabulary-art/` licensed images
-- `scripts/` content and image generation scripts, plus `scripts/audit/`
-- `tests/` `node:test` suites
-- `supabase/migrations/` database schema
+- `app/` — Next.js App Router pages, styles, and API route handlers
+- `components/` — React UI components (study sessions, grammar drills, word lookup, sync/push settings)
+- `lib/` — Learning engine, SRS scheduler, dictionary, sync coordinator, push transport, and reviewed JSON content
+- `public/vocabulary-art/` — Licensed vocabulary images and visual attributions (`public/visual-sources.html`)
+- `scripts/` — Content/image generation tooling and `scripts/audit/` static checks
+- `tests/` — `node:test` suites (`90` files)
+- `supabase/migrations/` — Postgres schema, RLS policies, and RPC definitions
 
-## Content and licenses
+## Built with AI coding tools — my role
 
-The **code** is MIT licensed (see [LICENSE](LICENSE)). The bundled **content** keeps its own licenses:
+Wortgarten was built with AI coding tools (**Claude Code** and **OpenAI Codex**). My role throughout the project was:
+
+- **Product & didactic design:** Defining the learning workflow, spaced-repetition rules, A1–A2 plain-German defining vocabulary constraint, and German–Turkish learner UX.
+- **Architecture & security decisions:** Choosing the local-first IndexedDB architecture, designing the RLS + `SECURITY DEFINER` RPC database boundary, eliminating service-role keys from app code, and hardening outbound requests and auth flows.
+- **Content curation & licensing:** Selecting, reviewing, and attributing open-licensed linguistic datasets and visual assets.
+- **Verification & review:** Reviewing generated code, debugging edge cases, and maintaining the automated test and audit suites.
+
+## License
+
+The **source code** is licensed under the **MIT License** — see [LICENSE](LICENSE).
+
+Bundled third-party **learning content and media** retain their respective licenses:
 
 | Content | Source | License |
 | --- | --- | --- |
 | Example sentences | Tatoeba contributors | CC BY 2.0 FR |
-| German-Turkish dictionary | WikDict / FreeDict | CC BY-SA 3.0 (`public/dictionaries/LICENSE.txt`) |
-| Inflections, patterns | Wiktionary | CC BY-SA 4.0 |
+| German–Turkish dictionary | WikDict / FreeDict | CC BY-SA 3.0 (`public/dictionaries/LICENSE.txt`) |
+| Inflections & patterns | Wiktionary | CC BY-SA 4.0 |
 | Frequency list | Buchmeier | CC BY-SA 4.0 |
-| Photos | Wikimedia Commons, per-file author and license | various CC licenses (`lib/wiki-photos.json`, `lib/reviewed-photos.json`) |
+| Photos | Wikimedia Commons (per-file author & license) | Various CC licenses (`lib/wiki-photos.json`, `lib/reviewed-photos.json`) |
 | Emoji | OpenMoji 17.0.0 / Twemoji 17.0.3 | CC BY-SA 4.0 / CC BY 4.0 |
 | Icons | Lucide | ISC (Feather parts MIT) |
-| Teaching illustrations | original to this project | CC BY 4.0 |
+| Teaching illustrations | Original to this project | CC BY 4.0 |
 
-Full attributions are listed in `public/visual-sources.html`.
-
-## How it was built
-
-I built Wortgarten with AI coding assistants (Claude Code and OpenAI Codex).
-I set the product direction, the learning design and the architecture and
-security decisions, and I reviewed and tested the generated code. I also curated
-the learning content and its sources.
+Full per-asset attributions are listed in `public/visual-sources.html`.
 
 ## Status
 
-Personal project, deployed as a public beta. The AI sentence
-check is implemented but switched off until a SIWC client id is available.
+Personal project, live as a public beta at [wortgarten-beta.vercel.app](https://wortgarten-beta.vercel.app). The optional AI sentence check is implemented and tested, and stays switched off by default until an OpenAI SIWC client ID is configured.
