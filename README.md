@@ -65,7 +65,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for full details on sync confli
 
 ## Engineering Highlights
 
-- **Local-first by design:** The app works with zero network or account; sync batches local mutations and merges remote changes using optimistic versioning.
+- **Local-first by design:** Core study sessions work offline after the first load and need no account; live dictionary and example lookups need internet access. Sync batches local mutations and merges remote changes using optimistic versioning.
 - **Audited database boundary:** `wortgarten_sync_items` enforces Row Level Security with all direct table privileges revoked. Authenticated users with verified emails can only read their own rows, and all writes go through a `SECURITY DEFINER` RPC (`search_path = ''`) that derives ownership from `auth.uid()`, validates payload keys/sizes, and rejects stale writes.
 - **No service-role key in application code:** Push subscriptions live in a separate schema accessible only via an RPC gated by a hash of a server-only 64-hex secret.
 - **Hardened outbound requests:** Push endpoints are validated against an allowlist of known push hosts with redirects disabled; lookup routes only query fixed upstream hosts with encoded parameters; cron dispatch verifies its secret in constant time.
@@ -107,7 +107,7 @@ npm run audit:app   # static checks for linguistics, SRS flows, sync/API, and CS
 
 ### Environment Variables
 
-All environment variables are optional. Without them, Wortgarten runs fully offline/local-first and optional cloud features stay disabled.
+All environment variables are optional. Without them, Wortgarten runs local-first without an account, and optional cloud features (sync, push reminders, AI sentence check) stay disabled.
 
 | Variable | Purpose |
 | --- | --- |
