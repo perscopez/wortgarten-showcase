@@ -41,7 +41,7 @@ flowchart TB
     end
 
     subgraph Server["Next.js 16 Route Handlers (Vercel)"]
-        Lookup["/api/lookup, /examples, /inflections (Local-first, Rate-limited)"]
+        Lookup["/api/lookup, /api/examples, /api/word-inflections (Local-first, Rate-limited)"]
         PushAPI["/api/push/* (Settings & Dispatch)"]
         AI["/api/ai/* (Optional PKCE Sentence Check)"]
     end
